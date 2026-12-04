@@ -10,3 +10,4 @@ __pycache__/
 *.tfvars
 !*.tfvars.example
 terraform
+.DS_Store
