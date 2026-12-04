@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+tests/
+docker-compose.yml
+README.md
+.ruff_cache/

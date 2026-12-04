@@ -1,0 +1,118 @@
+# Manual promotion of an ALREADY BUILT image tag (no rebuild):
+#   1. (approval via GitHub Environment "production") commit tag to prd-cell-1 (canary)
+#   2. wait until https://<CLOUDFRONT_DOMAIN>/whoami?customer_id=101 reports the new version
+#   3. bake 5 minutes: /health, /whoami and /orders for customer 101 must keep succeeding
+#   4. commit tag to prd-cell-2
+# Rollback = `git revert` of the overlay commit; Argo CD syncs the previous tag.
+#
+# Repo variables needed:
+#   SHARED_ACCOUNT_ID  - id of shopfast-lab-shared (used to check the tag exists in ECR)
+#   CLOUDFRONT_DOMAIN  - e.g. d1234abcd.cloudfront.net (no https://)
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag to promote (git short SHA, 7 chars, already running in dev-cell-1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: shopfast-lab/orders-api
+  TAG: ${{ inputs.tag }}
+  CANARY_CUSTOMER: "101" # staff customer living in prd-cell-1
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    environment: production # required reviewer = you
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Validate tag format
+        run: '[[ "$TAG" =~ ^[0-9a-f]{7}$ ]] || { echo "tag must be a 7-char git short SHA"; exit 1; }'
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.SHARED_ACCOUNT_ID }}:role/shopfast-lab-github-ci
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Check image exists in ECR
+        run: aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$TAG" >/dev/null
+
+      - uses: actions/checkout@v7
+
+      - name: Commit tag to prd-cell-1 (canary)
+        run: |
+          f=deploy/overlays/prd-cell-1/kustomization.yaml
+          sed -i -E "s/^( *newTag: ).*/\1${TAG}/" "$f"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$f"
+          if git diff --cached --quiet; then echo "prd-cell-1 already on $TAG"; exit 0; fi
+          git commit -m "deploy(prd-cell-1): orders-api ${TAG}"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Wait for canary to serve the new version (max 15 min)
+        env:
+          BASE: https://${{ vars.CLOUDFRONT_DOMAIN }}
+        run: |
+          for i in $(seq 1 90); do
+            v=$(curl -fsS --max-time 10 "$BASE/whoami?customer_id=$CANARY_CUSTOMER" | jq -r .version || true)
+            echo "attempt $i: version=$v"
+            [ "$v" = "$TAG" ] && exit 0
+            sleep 10
+          done
+          echo "prd-cell-1 never reported version $TAG"; exit 1
+
+      - name: Bake 5 minutes (health gate)
+        env:
+          BASE: https://${{ vars.CLOUDFRONT_DOMAIN }}
+        run: |
+          end=$(( $(date +%s) + 300 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            curl -fsS --max-time 10 "$BASE/health?customer_id=$CANARY_CUSTOMER" | jq -e '.status == "ok"' >/dev/null \
+              || { echo "health check failed"; exit 1; }
+            curl -fsS --max-time 10 "$BASE/whoami?customer_id=$CANARY_CUSTOMER" | jq -e --arg t "$TAG" '.version == $t' >/dev/null \
+              || { echo "unexpected version (rollback?)"; exit 1; }
+            # /orders hits the DB and honours FAIL_RATE, so the rollback drill (O3) stops here.
+            curl -fsS --max-time 10 -o /dev/null "$BASE/orders?customer_id=$CANARY_CUSTOMER" \
+              || { echo "/orders failed"; exit 1; }
+            echo "$(date -u +%T) ok"
+            sleep 15
+          done
+          echo "Canary baked for 5 minutes"
+
+  main:
+    needs: canary
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main # includes the canary commit
+
+      - name: Commit tag to prd-cell-2
+        run: |
+          f=deploy/overlays/prd-cell-2/kustomization.yaml
+          sed -i -E "s/^( *newTag: ).*/\1${TAG}/" "$f"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$f"
+          if git diff --cached --quiet; then echo "prd-cell-2 already on $TAG"; exit 0; fi
+          git commit -m "deploy(prd-cell-2): orders-api ${TAG}"
+          git pull --rebase origin main
+          git push origin HEAD:main

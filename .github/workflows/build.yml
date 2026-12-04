@@ -1,0 +1,136 @@
+# PR:          lint + unit test + docker build (no push) + Trivy (fail on CRITICAL)
+# push main:   same checks, then build the multi-arch image ONCE, push orders-api:<sha7> to the
+#              shared-account ECR, and commit the new tag to deploy/overlays/dev-cell-1 (Argo CD syncs it).
+#
+# Repo variables needed (Settings > Secrets and variables > Actions > Variables):
+#   SHARED_ACCOUNT_ID  - 12-digit id of shopfast-lab-shared (ECR + role shopfast-lab-github-ci)
+name: build
+
+on:
+  pull_request:
+    paths: ["app/orders-api/**", ".github/workflows/build.yml"]
+  push:
+    branches: [main]
+    paths: ["app/orders-api/**", ".github/workflows/build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: shopfast-lab/orders-api
+  APP_DIR: app/orders-api
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/orders-api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Unit tests
+        run: pytest -q
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC -> AWS (only used on main)
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compute image tag (git short SHA, 7 chars)
+        id: meta
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+
+      # Single-arch build loaded into the local daemon so Trivy can scan it before anything is pushed.
+      - name: Build image for scanning
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ env.APP_DIR }}
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: orders-api:scan
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # trivy-action tags were hijacked in March 2026 (GHSA-69fq-xp46-6x23); use a known-good release.
+      # For extra safety pin the commit SHA instead: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+      - name: Trivy scan (fail on CRITICAL)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: orders-api:scan
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Configure AWS credentials (OIDC)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.SHARED_ACCOUNT_ID }}:role/shopfast-lab-github-ci
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build once (amd64 + arm64) and push
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ env.APP_DIR }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ steps.meta.outputs.tag }}
+          provenance: false # keep a plain multi-arch index in ECR
+          cache-from: type=gha
+
+  bump-dev:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # commit the overlay change
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set dev-cell-1 image tag
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          # Each overlay has exactly one `newTag:` line (the orders-api image); sed keeps comments/format intact
+          sed -i -E "s/^( *newTag: ).*/\1${TAG}/" deploy/overlays/dev-cell-1/kustomization.yaml
+          git diff
+
+      - name: Commit and push
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/overlays/dev-cell-1/kustomization.yaml
+          git diff --cached --quiet && { echo "Tag already set, nothing to commit"; exit 0; }
+          git commit -m "deploy(dev-cell-1): orders-api ${TAG}"
+          git pull --rebase origin main
+          git push origin HEAD:main

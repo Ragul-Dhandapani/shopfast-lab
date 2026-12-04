@@ -1,0 +1,48 @@
+# Overlay for cell prd-cell-2.
+# CI/CD changes ONLY the image newTag below (build.yml for dev-cell-1, promote.yml for prd cells).
+# APP_VERSION is copied from that tag automatically (see replacements), so they can never disagree.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+
+labels:
+  - pairs:
+      cell: prd-cell-2
+      env: prd
+    includeSelectors: false
+
+images:
+  - name: orders-api
+    newName: 253407884899.dkr.ecr.us-east-1.amazonaws.com/shopfast-lab/orders-api
+    newTag: REPLACE_TAG
+
+configMapGenerator:
+  - name: orders-api-config
+    namespace: orders
+    literals:
+      - CELL_NAME=prd-cell-2
+      - AWS_REGION=us-east-1
+      - DB_HOST=REPLACE_DB_HOST                # RDS endpoint of orders-db-prd-cell-2 (no :5432)
+      - DB_NAME=orders
+      - DB_SECRET_ARN=REPLACE_DB_SECRET_ARN    # RDS-managed master secret ARN (rds!db-...)
+      - FAIL_RATE=0                            # rollback drill (O3): set 0.5 in prd-cell-1 only
+      - EVENTS_ENABLED=false                   # optional chapter O1: set true
+
+# IAM: pod identity association namespace=orders, serviceaccount=orders-api -> role orders-api-prd-cell-2
+# (created outside Git). ORIGIN_VERIFY comes from Secret orders-api-origin-verify (created with kubectl).
+
+replacements:
+  - source:
+      kind: Deployment
+      name: orders-api
+      fieldPath: spec.template.spec.containers.[name=orders-api].image
+      options:
+        delimiter: ":"
+        index: 1
+    targets:
+      - select:
+          kind: Deployment
+          name: orders-api
+        fieldPaths:
+          - spec.template.spec.containers.[name=orders-api].env.[name=APP_VERSION].value

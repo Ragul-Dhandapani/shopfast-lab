@@ -1,0 +1,12 @@
+{
+  "data": [
+    { "key": "customer#101", "value": "prd-cell-1" },
+    { "key": "customer#102", "value": "prd-cell-1" },
+    { "key": "customer#123", "value": "prd-cell-2" },
+    { "key": "customer#456", "value": "prd-cell-2" },
+    { "key": "customer#900", "value": "dev-cell-1" },
+    { "key": "cell#dev-cell-1", "value": "active" },
+    { "key": "cell#prd-cell-1", "value": "active" },
+    { "key": "cell#prd-cell-2", "value": "active" }
+  ]
+}

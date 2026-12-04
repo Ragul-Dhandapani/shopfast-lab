@@ -1,0 +1,22 @@
+# Apply ONLY in the dev-cell-1 cluster (pull model: Argo CD runs inside each cell):
+#   kubectl apply -n argocd -f argocd/application-dev-cell-1.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orders-api-dev-cell-1
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Ragul-Dhandapani/shopfast-lab.git
+    targetRevision: main
+    path: deploy/overlays/dev-cell-1
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: orders
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
