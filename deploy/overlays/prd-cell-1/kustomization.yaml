@@ -20,9 +20,9 @@ configMapGenerator:
     literals:
       - CELL_NAME=prd-cell-1
       - AWS_REGION=us-east-1
-      - DB_HOST=orders-db-dev-cell-1.c8nwuu24evoe.us-east-1.rds.amazonaws.com # RDS endpoint of orders-db-prd-cell-1 (no :5432)
+      - DB_HOST=orders-db-prd-cell-1.cqry4yg0cyqk.us-east-1.rds.amazonaws.com # RDS endpoint of orders-db-prd-cell-1 (no :5432)
       - DB_NAME=orders
-      - DB_SECRET_ARN=arn:aws:secretsmanager:us-east-1:070689677081:secret:rds!db-beaf5faa-1fe5-4c59-9c4a-2058d215fa17-hysymA # RDS-managed master secret ARN (rds!db-...)
+      - DB_SECRET_ARN=arn:aws:secretsmanager:us-east-1:629563646494:secret:rds!db-c5a79a9d-a374-4671-ada9-c8b13021912d-cgCefK # RDS-managed master secret ARN (rds!db-...)
       - FAIL_RATE=0 # rollback drill (O3): set 0.5 in prd-cell-1 only
       - EVENTS_ENABLED=false # optional chapter O1: set true
 # IAM: pod identity association namespace=orders, serviceaccount=orders-api -> role orders-api-prd-cell-1
