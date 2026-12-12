@@ -15,7 +15,7 @@ labels:
 images:
   - name: orders-api
     newName: 253407884899.dkr.ecr.us-east-1.amazonaws.com/shopfast-lab/orders-api
-    newTag: 12df4ac
+    newTag: fe7ebf1
 
 configMapGenerator:
   - name: orders-api-config
