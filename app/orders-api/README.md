@@ -47,3 +47,5 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 ruff check . && pytest -q
 ```
+
+<!-- ch9 build-flow test 2026-12-21 -->
