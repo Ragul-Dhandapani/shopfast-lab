@@ -120,7 +120,7 @@ jobs:
           TAG: ${{ needs.build.outputs.tag }}
         run: |
           # Each overlay has exactly one `newTag:` line (the orders-api image); sed keeps comments/format intact
-          sed -i -E "s/^( *newTag: ).*/\1${TAG}/" deploy/overlays/dev-cell-1/kustomization.yaml
+          sed -i -E "s/^( *newTag: ).*/\1\"${TAG}\"/" deploy/overlays/dev-cell-1/kustomization.yaml
           git diff
 
       - name: Commit and push
