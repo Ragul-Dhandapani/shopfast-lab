@@ -49,3 +49,4 @@ ruff check . && pytest -q
 ```
 
 <!-- ch9 build-flow test 2026-12-21 -->
+
