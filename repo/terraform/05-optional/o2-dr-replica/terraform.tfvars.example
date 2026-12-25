@@ -1,2 +1,0 @@
-# "replica" (Option A, needs prd-cell-2 on db_self_managed_password = true) or "backup_replication" (Option B)
-dr_mode = "replica"

@@ -1,5 +1,0 @@
-apiVersion: v2
-name: cell-bootstrap
-description: Per-cell Argo CD Application (orders-api-<cell>). Installed by Terraform after the argo-cd chart.
-type: application
-version: 0.1.0

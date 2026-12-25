@@ -18,8 +18,8 @@ output "fill_overlay_command" {
   value = join(" ", [
     "sed -i.bak",
     "-e 's|REPLACE_SHARED_ACCOUNT_ID|${data.terraform_remote_state.shared.outputs.account_id}|'",
-    "-e 's|REPLACE_DB_HOST|${module.cell.db_endpoint}|'",
-    "-e 's|arn:aws:secretsmanager:us-east-1:070689677081:secret:rds!db-beaf5faa-1fe5-4c59-9c4a-2058d215fa17-hysymA|${module.cell.db_secret_arn}|'",
+    "-e 's|DB_HOST=[^ ]*|DB_HOST=${module.cell.db_endpoint}|'",
+    "-e 's|DB_SECRET_ARN=[^ ]*|DB_SECRET_ARN=${module.cell.db_secret_arn}|'",
     "deploy/overlays/${local.cell}/kustomization.yaml",
     "&& rm deploy/overlays/${local.cell}/kustomization.yaml.bak",
   ])

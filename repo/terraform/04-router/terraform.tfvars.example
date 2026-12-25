@@ -1,6 +1,0 @@
-# Chapter 8.1:
-# create_distribution = true
-# cells = ["prd-cell-2", "prd-cell-1", "dev-cell-1"]
-#
-# Chapter 8.2 (cell directory):
-# enable_cell_directory = true
