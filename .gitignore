@@ -4,10 +4,15 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 # Terraform
+# Terraform
 .terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
-terraform
+*.tfplan
+tfplan
+plan.json
+backend.hcl
+crash.log
 .DS_Store

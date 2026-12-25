@@ -1,0 +1,17 @@
+account_emails = {
+  shared     = "you+shared@example.com"
+  router     = "you+router@example.com"
+  dev-cell-1 = "you+dev-cell-1@example.com"
+  prd-cell-1 = "you+prd-cell-1@example.com"
+  prd-cell-2 = "you+prd-cell-2@example.com"
+}
+budget_email = "you@example.com"
+
+# Second pass, after enabling Identity Center in the console:
+# enable_identity_center = true
+# sso_admin_user = {
+#   user_name   = "shopfast-admin"
+#   given_name  = "Lab"
+#   family_name = "Admin"
+#   email       = "you@example.com"
+# }

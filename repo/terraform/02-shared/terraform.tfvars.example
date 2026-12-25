@@ -1,0 +1,8 @@
+github_owner = "your-github-user"
+alert_email  = "you@example.com"
+
+# O1:
+# enable_central_bus = true
+
+# Chapter 10 (after cells are applied with lookup_alb = true):
+# observed_cells = ["dev-cell-1", "prd-cell-1", "prd-cell-2"]

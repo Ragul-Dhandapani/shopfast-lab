@@ -1,0 +1,9 @@
+# Account ids: Control Tower console -> Organization (or `aws organizations list-accounts`).
+ct_management_account_id  = "111111111111" # shopfast-lab-management
+log_archive_account_id    = "222222222222" # shopfast-lab-log-archive
+audit_account_id          = "333333333333" # shopfast-lab-audit
+aft_management_account_id = "444444444444" # shopfast-lab-aft-mgmt
+
+github_owner = "REPLACE_GITHUB_USER" # owner of the 4 aft-* repos
+
+# aft_enable_vpc = true   # AWS default; adds 2 NAT gateways + 17 VPC endpoints (~$9/day)
