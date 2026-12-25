@@ -28,7 +28,10 @@ data "aws_iam_policy_document" "github_ci_trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_owner}/shopfast-lab:*"]
+      values = [
+        "repo:${var.github_owner}/shopfast-lab:*",                   # classic subject
+        "repo:${var.github_owner}@61295079/shopfast-lab@1458985054:*", # immutable subject (owner id / repo id)
+      ]
     }
   }
 }
